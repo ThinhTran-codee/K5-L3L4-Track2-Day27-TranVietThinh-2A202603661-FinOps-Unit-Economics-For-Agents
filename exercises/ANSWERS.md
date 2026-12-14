@@ -23,9 +23,15 @@ Mã sinh viên:2A202603661
 
 ## Bài 2 · Visibility & attribution
 
-1. 
-2. 
-3. 
+1. **Trả lời CFO và tác động của `(untagged)`:**
+   - Theo report showback môi trường `prod` (tổng `$0.3237`), tenant tốn nhất là **`acme`** (`$0.1320`, chiếm **40.8%**), tiếp theo là **`lawfirm`** (`$0.1160`, chiếm **35.8%**) và **`startup_x`** (`$0.0487`, chiếm **15.1%**).
+   - Tuy nhiên, nhóm **`(untagged)`** theo tenant chiếm **`$0.0270` (8.3%)** — lớn hơn khoảng cách giữa `acme` và `lawfirm` (`$0.1320 - $0.1160 = $0.0160`). Nếu khoản `(untagged)` này thực chất thuộc về `lawfirm`, thì `lawfirm` (`$0.1430`) mới là tenant tốn nhất chứ không phải `acme`. Ngoài ra, tỉ lệ spend prod thiếu tag bắt buộc (`user_id` hoặc `feature`) là **5.8%** (`$0.01875`), làm giảm độ chính xác khi bóc tách theo feature.
+2. **Luật ở gateway để đưa `untagged_share` về 0 mà không chặn nhầm request hợp lệ:**
+   - **Tự động điền tag (auto-enrichment) tại gateway:** trích xuất `user_id` và `tenant` từ JWT / API key đã xác thực, gắn `env` từ cấu hình môi trường của chính gateway, và ánh xạ `feature` mặc định từ endpoint/service identity khi client chưa gửi.
+   - **Triển khai theo 2 pha:** bật chế độ *audit/warning* trước (log cảnh báo + báo về chủ sở hữu API key, enforce cứng ở `dev`/`staging` trước), sau khi tỷ lệ thiếu tag về 0% mới bật *hard reject* (`HTTP 400`) cho request thiếu `user_id`, `feature`, `model` ở `prod`.
+3. **Chọn showback hay chargeback và rủi ro:**
+   - Bắt đầu bằng **showback**, vì dữ liệu hiện vẫn còn **8.3% `(untagged)` theo tenant** và **5.8% thiếu tag bắt buộc**; chargeback ngay khi dữ liệu chưa sạch sẽ gây tranh chấp hóa đơn và mất niềm tin. Showback giúp xác minh độ chính xác của tagging và giúp các tenant chủ động tối ưu trước.
+   - **Rủi ro của showback:** do chưa trừ trực tiếp vào ngân sách/hóa đơn, các team hoặc tenant có thể **thiếu động lực tài chính** để tối ưu (xem báo cáo nhưng không hành động), dẫn tới chi phí vẫn tăng cho đến khi áp hạn mức ngân sách hoặc chuyển sang chargeback.
 
 ## Bài 3 · Routing & cascade theo Pareto
 
