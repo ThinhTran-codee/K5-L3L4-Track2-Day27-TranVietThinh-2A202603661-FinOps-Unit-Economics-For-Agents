@@ -65,10 +65,17 @@ Mã sinh viên:2A202603661
 
 ## Bài 5 · Semantic-cache trap
 
-1. 
-2. 
-3. 
-4. (tuỳ chọn)
+1. **Ở ngưỡng `0.85`, false-hit rate là bao nhiêu và hậu quả là gì?**
+   - Ở ngưỡng `0.85` không có guard: có **8 hits**, trong đó **7 false hits** → **false-hit rate = 87.5% (~88%)**. Khi bật `entity_guard`: còn **1 hit, 0 false hits**.
+   - **Hậu quả cho khách hàng:** hệ thống trả nhầm trạng thái đơn hàng, thông tin hoàn tiền, phí ship hoặc lịch sử đặt hàng của **người khác** — vừa sai nghiệp vụ (gây bức xúc, khiếu nại, tăng chi phí CSKH), vừa tiềm ẩn **sự cố rò rỉ dữ liệu cá nhân (PII/privacy breach)** khi lộ thông tin đơn hàng/SĐT giữa các khách hàng.
+2. **Vì sao tăng ngưỡng lên `0.95` không phải là lời giải tốt?**
+   - Ở `0.95`, số hit giảm về **0 hits / 0 false hits**: không còn false hit nhưng cũng **triệt tiêu luôn toàn bộ true hit (paraphrase)** (cặp paraphrase cao nhất chỉ đạt `0.924`, thậm chí thấp hơn cặp near-miss `SALE50` vs `SALE20` đạt `0.930`).
+   - Kết quả là semantic cache mất hoàn toàn tác dụng tiết kiệm chi phí (hit rate = 0%), trong khi vẫn tốn chi phí tính embedding và tra cứu vector DB cho mỗi request.
+3. **Entity guard dựa trên chữ số sẽ bỏ sót loại khác biệt nào?**
+   - **Phủ định / đảo nghĩa:** "được" vs "không được", "có" vs "không", "đã" vs "chưa", "trước" vs "sau".
+   - **Thực thể không chứa chữ số:** tên sản phẩm, tên tỉnh/thành phố ("Hà Nội" vs "TP.HCM"), hạng thành viên ("Vàng" vs "Bạc"), tên ngân hàng, hoặc ngày tháng viết bằng chữ ("thứ hai" vs "chủ nhật", "hôm nay" vs "ngày mai").
+   - **Ngữ cảnh người dùng / trạng thái theo thời gian (stateful/user-scoped):** cùng một câu "Đơn hàng gần nhất của tôi đâu?" của hai user khác nhau hoặc cùng một user ở hai thời điểm khác nhau có cùng tập entity rỗng nhưng đáp án khác nhau.
+4. (tuỳ chọn) Với embedding thật (như Gemini embedding), cả paraphrase lẫn near-miss đều có cosine similarity rất cao; đặc biệt các câu near-miss có cấu trúc giống hệt nhau và chỉ khác vài ký tự số/mã đơn thường đạt similarity **xấp xỉ 0.96–0.99**, thậm chí còn cao hơn paraphrase. Vì vậy bẫy near-miss **không hề nhẹ đi mà vẫn rất nghiêm trọng** — buộc phải có lớp bảo vệ (chỉ cache FAQ/stateless, phân tách cache theo `tenant/user_id`, kết hợp entity/slot guard).
 
 ## Bài 6 · Log sampling
 
