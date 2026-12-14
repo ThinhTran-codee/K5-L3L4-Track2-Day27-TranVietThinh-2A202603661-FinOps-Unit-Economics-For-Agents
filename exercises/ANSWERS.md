@@ -35,10 +35,19 @@ Mã sinh viên:2A202603661
 
 ## Bài 3 · Routing & cascade theo Pareto
 
-1. 
-2. 
-3. 
-4. 
+1. **Ngưỡng được chọn với gate 90% (`human_cost_usd=0.0`):**
+   - Ngưỡng tối ưu là **`0.6`** (escalate **17.4%**, resolution **90.5%**, cost **`$0.00199/resolved`**).
+   - So với baseline gọi thẳng Sonnet (`$0.00819/resolved`, resolution 98.3%), ngưỡng `0.6` tiết kiệm **75.6%** cost per resolved ticket.
+2. **Khi chạy lại với `human_cost_usd=1.5`:**
+   - Ngưỡng tối ưu nhảy từ `0.6` lên **`1.0`** (escalate 100%, resolution 98.3%, `$0.03454/resolved`), trong khi `th=0.6` tăng vọt lên `$0.15945/resolved`. Thậm chí baseline gọi thẳng Sonnet (`$0.03413/resolved`) còn rẻ hơn mọi ngưỡng cascade.
+   - **Lý do:** mỗi ticket thất bại tốn `$1.50` — đắt gấp ~180 lần một lần gọi Sonnet (`~$0.008`). Do đó chỉ cần giảm nhẹ resolution rate (từ 98.3% xuống 90.5%) sẽ phát sinh chi phí human escalation khổng lồ, xóa sạch mọi khoản tiết kiệm từ Haiku.
+3. **Ở ngưỡng nào cascade đắt hơn gọi thẳng Sonnet?**
+   - Ở ngưỡng **`1.0`** (`$0.00860/resolved` so với `$0.00819/resolved` của Sonnet-only, đắt hơn ~5%).
+   - **Giải thích:** mỗi ticket escalate phải trả **cả hai lần call** (`Haiku + Sonnet`). Khi ngưỡng đẩy tỷ lệ escalate lên 100%, mọi ticket đều chạy Haiku rồi vẫn phải gọi Sonnet, nên tổng chi phí bằng chi phí Sonnet cộng thêm toàn bộ chi phí Haiku bị lãng phí (`+$0.00041/resolved`).
+4. **Cần kiểm thêm gì trước khi đưa ngưỡng vào production?**
+   - **Calibration của confidence trên dữ liệu thật:** kiểm tra xem điểm confidence của model nhỏ có tương quan chặt với độ chính xác thực tế trên golden eval set production hay bị overconfident.
+   - **Độ trễ (p95 latency / TTFT):** ticket bị escalate phải chờ tuần tự 2 lần gọi model (Haiku → Sonnet), cần chắc chắn không vi phạm SLO độ trễ.
+   - **Chi phí escalation & phân loại rủi ro:** đo đúng `human_cost_usd` thực tế, tránh dùng cascade cho các luồng rủi ro cao, và rollout qua **shadow mode / canary / A/B test** kèm giám sát drift của tỷ lệ escalate theo thời gian.
 
 ## Bài 4 · Prompt caching
 
