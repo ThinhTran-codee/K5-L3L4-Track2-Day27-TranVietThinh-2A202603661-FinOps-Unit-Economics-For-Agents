@@ -79,10 +79,18 @@ Mã sinh viên:2A202603661
 
 ## Bài 6 · Log sampling
 
-1. 
-2. 
-3. 
-4. 
+1. **Mức giảm volume đo được và lý do thấp hơn "10–100×" trên slide:**
+   - Đo được: từ `50,000` log giảm còn `8,538` log (**giảm 5.9×**, giữ lại 17.1%), giữ trọn **98/98 ERROR** (100%), giảm chi phí 1M log/ngày (4 KB/log) từ **`$2.10/ngày` xuống `$0.36/ngày`**.
+   - **Vì sao thấp hơn 10–100×:** trong dữ liệu giả lập, tỷ lệ trace rơi vào diện `must_keep_trace` khá cao — **567/5,000 trace (11.3%)** do cộng gộp 5% WARN, 2% ERROR, 3% chậm >10s và 1% cost >\$1 — và mỗi trace đó bị giữ 100% toàn bộ 10 log (`5,670` log). Chỉ riêng nhóm này đã giới hạn mức giảm tối đa dưới `8.8×`; cộng thêm ~`2,868` log (10% INFO, 1% DEBUG) từ các trace bình thường nên còn `5.9×`. Ở production ổn định (tỷ lệ lỗi/WARN/slow thấp <1–2% và DEBUG chiếm tỷ trọng lớn hơn), mức giảm mới đạt 10–100×.
+2. **Vì sao dùng chung một `bucket(trace_id)` thay vì tung đồng xu riêng cho từng log?**
+   - Một request của AI agent gồm nhiều bước nối tiếp nhau (plan → tool call → retry → trả lời). Nếu tung đồng xu độc lập cho từng log (10%), mỗi trace chỉ còn rải rác 1–2 dòng rời rạc, **không thể ghép lại thành luồng thực thi hoàn chỉnh để debug**.
+   - Dùng hash nhất quán theo `trace_id` đảm bảo **trace-level consistency**: trace nào được chọn (ví dụ top 1% có cả INFO + DEBUG, top 10% có đủ mọi bước INFO) sẽ giữ trọn vẹn chuỗi các bước của trace đó.
+3. **Head sampling sẽ bỏ sót gì đối với hai luật "chậm >10s" và "cost >\$1"?**
+   - Head sampling phải quyết định giữ/bỏ **ngay khi request mới bắt đầu** — lúc đó chưa biết tổng số vòng lặp, độ trễ cuối cùng hay tổng token/cost của cả agent loop.
+   - Do đó head sampling sẽ **bỏ sót ~90–99% các trace chậm >10s và các trace đội chi phí >\$1** (những outlier nguy hiểm nhất cho SLO và ngân sách FinOps), cũng như bỏ sót các trace chỉ phát sinh `ERROR/WARN` ở các bước sau của vòng lặp.
+4. **Cách chỉnh policy để đội debug xem được pattern request bình thường mà không vỡ ngân sách:**
+   - **Tách metrics/structured summary khỏi raw logs:** giữ 100% bản ghi tóm tắt nhẹ (1 dòng JSON nhỏ/trace hoặc metric Prometheus/OpenTelemetry cho latency, token, tool name, status — rất rẻ) thay vì giữ 10 dòng raw log nặng 4 KB/dòng.
+   - **Dynamic / targeted sampling theo ngữ cảnh:** giữ mức mặc định thấp (vd 1–5% INFO, 0.1–1% DEBUG), kết hợp **stratified sampling** (đảm bảo mỗi `feature`/`tenant` đều có mẫu đại diện), bật **debug-on-demand** theo header/user/feature cụ thể trong thời gian ngắn, và áp **quota/rate-limit** số lượng log index mỗi phút để khóa trần chi phí.
 
 ## Bài 7 · Cut-validation gate
 
