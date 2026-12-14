@@ -94,7 +94,15 @@ Mã sinh viên:2A202603661
 
 ## Bài 7 · Cut-validation gate
 
-1. 
-2. 
-3. 
-4. 
+1. **Ứng viên rẻ nhất và lý do bị loại:**
+   - Rẻ nhất là **`100% Haiku 5.5`** (`cut_haiku_only.json`), giảm **-94%** cost (p95 latency `1900 ms`, p95 TTFT `300 ms`).
+   - Vẫn bị loại với 2 mã lỗi: **`eval_below_min`** (`0.818 < 0.900`) và **`eval_regression`** (giảm `0.102` so với baseline `0.920`, vượt trần `0.020`). Ứng viên duy nhất **PASS** là `cascade Haiku → Sonnet, ngưỡng 0.6` (`eval 0.905`, p95 latency `3900 ms`, p95 TTFT `700 ms`, giảm **-76%** cost).
+2. **Cách giữ phần lớn khoản tiết kiệm của `scale-to-zero` mà vẫn qua SLO TTFT:**
+   - `cut_scale_to_zero.json` giữ nguyên eval (`0.920`, giảm `-17%` cost) nhưng FAIL **`latency_p95`** (`9400 ms > 4000 ms`) và **`ttft_p95`** (`8900 ms > 800 ms`) do cold start ban đêm.
+   - **Giải pháp:** dùng **API fallback trong lúc cold start** — khi cụm self-hosted đang ở 0 replica, gateway chuyển ngay request ban đêm sang API pay-per-token (đảm bảo TTFT < 800 ms) đồng thời kích hoạt warm-up bất đồng bộ nếu lưu lượng tăng trở lại; kết hợp **scheduled pre-warming** trước giờ cao điểm để tránh lạnh máy vào buổi sáng.
+3. **Vì sao gate phải FAIL khi cost không giảm (`cut_prefix_order_id_first.json`)?**
+   - Ứng viên "đặt order ID lên đầu" đạt cả eval (`0.920`) lẫn latency/TTFT nhưng **làm cost tăng +11%** (do miss cache liên tục mà vẫn trả write premium), bị chặn bởi mã lỗi **`no_savings`**.
+   - Một thay đổi FinOps luôn kéo theo độ phức tạp và rủi ro vận hành; nếu không tạo ra tiết kiệm thực sự (hoặc vô tình làm đắt hơn vì cấu hình sai), gate phải tự động FAIL để chặn sớm thay vì để cấu hình lỗi lọt lên production.
+4. **Gắn script vào đâu trong quy trình và ai được quyền override?**
+   - **Vị trí gắn:** làm **blocking check trong CI/CD** trước khi merge/deploy mọi thay đổi liên quan đến model, ngưỡng router/cascade, cấu trúc prompt/cache, hoặc autoscaling; đồng thời chạy lại trên kết quả **shadow/canary** trước khi đẩy 100% traffic production.
+   - **Quyền override:** không cho cá nhân tự bỏ qua; chỉ cho phép **override có thời hạn và có audit log** khi được đồng phê duyệt bởi **Engineering/SRE Lead và Product Owner** (ví dụ trong tình huống khẩn cấp cần cắt tải hoặc sự cố ngân sách).
