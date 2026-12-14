@@ -51,10 +51,17 @@ Mã sinh viên:2A202603661
 
 ## Bài 4 · Prompt caching
 
-1. 
-2. 
-3. 
-4. (tuỳ chọn)
+1. **Hit rate hòa vốn với TTL 5 phút và TTL 1 giờ (Sonnet 5.5):**
+   - **TTL 5 phút** (`write_mult = 1.25`, `read_mult = 0.05`): hòa vốn ở **20.8%** (`0.25 / 1.20`).
+   - **TTL 1 giờ** (`write_mult = 2.0`, `read_mult = 0.05`): hòa vốn ở **51.3%** (`1.0 / 1.95`).
+   - **Khi nào nên trả thêm cho TTL 1 giờ:** khi traffic thưa (khoảng cách giữa các request dùng chung prefix thường dài hơn 5 phút nhưng nhỏ hơn 1 giờ, ví dụ agent nội bộ ít user, session multi-turn kéo dài 15–45 phút) khiến TTL 5 phút bị hết hạn liên tục và làm hit rate tụt sâu, trong khi TTL 1 giờ kéo hit rate lên đủ cao để bù đắp phần write premium 2×.
+2. **Vì sao layout "order ID lên đầu" làm hit rate gần như về 0 mà vẫn phải trả write premium?**
+   - Prefix cache khớp **chính xác từ token đầu tiên** (`shared_prefix_tokens` dừng ngay ở segment khác đầu tiên). Khi đặt `order_id` lên đầu, hai đơn hàng khác nhau có `shared_prefix_tokens = 0` nên toàn bộ 8,000 token tĩnh (`system + policy + tools`) phía sau đều bị vô hiệu hóa cache.
+   - Trong mô phỏng 10 đơn hàng, layout ổn định trước đạt **9 hit / 1 miss (90%)**, còn "order ID lên đầu" chỉ đạt **2 hit / 8 miss (20%)** (chỉ hit khi trùng đúng mã đơn cũ). Vì vẫn bật cache breakpoint, mỗi lần miss hệ thống vẫn ghi nguyên prefix mới vào cache và **trả thêm 25%–100% write premium**, khiến tổng chi phí còn **đắt hơn cả khi không bật cache**.
+3. **Sau khi cache, output chiếm bao nhiêu phần cost và đòn bẩy tiếp theo là gì?**
+   - Với Sonnet 5.5 (8,000 prefix, 200 suffix, 500 output, hit rate 80%): tổng cost là `$0.01004/req`, trong đó output (500 token × `$10/MTok` = `$0.00500`) chiếm **49.8%** (~**1/2** tổng chi phí, tăng từ 23.4% trước khi cache).
+   - **Đòn bẩy tiếp theo:** tập trung tối ưu chi phí output — dùng **routing/cascade** sang model rẻ hơn (Haiku) cho tác vụ dễ, yêu cầu **output súc tích / structured output** kèm `max_tokens` hợp lý (hạn chế reasoning token thừa), và dùng **Batch API (-50%)** cho các workload không cần realtime.
+4. (tuỳ chọn) Chưa thực hiện thí nghiệm trên `llama.cpp` trong phạm vi bài tập offline này.
 
 ## Bài 5 · Semantic-cache trap
 
